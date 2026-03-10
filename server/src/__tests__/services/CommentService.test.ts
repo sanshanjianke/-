@@ -2,41 +2,42 @@
 // CommentService 单元测试
 // ============================================
 
-import { CommentService } from '../../services/CommentService';
-
-// Mock database module
-jest.mock('../../database', () => ({
-  getDatabase: jest.fn(),
-  dbRun: jest.fn(),
-  dbGet: jest.fn(),
-  dbAll: jest.fn(),
-  saveDatabase: jest.fn()
-}));
+// Mock 模块 - 必须在导入之前
+jest.mock('../../database', () => {
+  const mockDb = {
+    run: jest.fn()
+  };
+  return {
+    getDatabase: () => mockDb,
+    dbRun: jest.fn(),
+    dbGet: jest.fn(),
+    dbAll: jest.fn(),
+    saveDatabase: jest.fn(),
+    __mockDb: mockDb
+  };
+});
 
 // Mock id generator
 jest.mock('../../utils/id', () => ({
   generateId: () => 'comment-id-12345'
 }));
 
+import { CommentService } from '../../services/CommentService';
+import * as database from '../../database';
+
 describe('CommentService', () => {
   let service: CommentService;
-  let mockDbGet: jest.Mock;
-  let mockDbAll: jest.Mock;
-  let mockDbRun: jest.Mock;
+  let mockDb: { run: jest.Mock };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     service = new CommentService();
-
-    const db = require('../../database');
-    mockDbGet = db.dbGet;
-    mockDbAll = db.dbAll;
-    mockDbRun = db.dbRun;
+    mockDb = (database as any).__mockDb;
   });
 
   describe('create', () => {
     it('should create a new comment', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'comment-id-12345',
         content_id: 'content-123',
         platform: 'github',
@@ -60,13 +61,15 @@ describe('CommentService', () => {
         content: 'This is a test comment'
       });
 
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(database.saveDatabase).toHaveBeenCalled();
       expect(result.platform).toBe('github');
       expect(result.authorName).toBe('Test User');
       expect(result.content).toBe('This is a test comment');
     });
 
     it('should create comment with parent for reply', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'comment-id-12345',
         content_id: 'content-123',
         platform: 'discord',
@@ -98,7 +101,7 @@ describe('CommentService', () => {
 
   describe('getById', () => {
     it('should return comment when found', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'comment-id-12345',
         content_id: 'content-123',
         platform: 'github',
@@ -122,7 +125,7 @@ describe('CommentService', () => {
     });
 
     it('should return null when not found', () => {
-      mockDbGet.mockReturnValueOnce(null);
+      (database.dbGet as jest.Mock).mockReturnValueOnce(null);
 
       const result = service.getById('non-existent');
 
@@ -132,8 +135,8 @@ describe('CommentService', () => {
 
   describe('getAll', () => {
     it('should return paginated comments', () => {
-      mockDbGet.mockReturnValueOnce({ count: 10 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 10 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'comment-1',
           content_id: 'content-123',
@@ -173,8 +176,8 @@ describe('CommentService', () => {
     });
 
     it('should filter by contentId', () => {
-      mockDbGet.mockReturnValueOnce({ count: 2 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 2 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'comment-1',
           content_id: 'content-456',
@@ -198,8 +201,8 @@ describe('CommentService', () => {
     });
 
     it('should filter by sentiment', () => {
-      mockDbGet.mockReturnValueOnce({ count: 3 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 3 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'comment-1',
           content_id: 'content-123',
@@ -223,8 +226,8 @@ describe('CommentService', () => {
     });
 
     it('should filter by riskLevel', () => {
-      mockDbGet.mockReturnValueOnce({ count: 1 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 1 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'comment-1',
           content_id: 'content-123',
@@ -250,7 +253,7 @@ describe('CommentService', () => {
 
   describe('update', () => {
     it('should update comment analysis result', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'comment-id-12345',
         content_id: 'content-123',
         platform: 'github',
@@ -266,7 +269,7 @@ describe('CommentService', () => {
         updated_at: '2026-03-10T00:00:00.000Z'
       });
 
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'comment-id-12345',
         content_id: 'content-123',
         platform: 'github',
@@ -288,6 +291,8 @@ describe('CommentService', () => {
         status: 'analyzed'
       });
 
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(database.saveDatabase).toHaveBeenCalled();
       expect(result?.sentiment).toBe('positive');
       expect(result?.riskLevel).toBe('low');
     });
@@ -295,7 +300,7 @@ describe('CommentService', () => {
 
   describe('delete', () => {
     it('should delete existing comment', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'comment-id-12345',
         content_id: 'content-123',
         platform: 'github',
@@ -310,11 +315,12 @@ describe('CommentService', () => {
       const result = service.delete('comment-id-12345');
 
       expect(result).toBe(true);
-      expect(mockDbRun).toHaveBeenCalled();
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(database.saveDatabase).toHaveBeenCalled();
     });
 
     it('should return false when comment not found', () => {
-      mockDbGet.mockReturnValueOnce(null);
+      (database.dbGet as jest.Mock).mockReturnValueOnce(null);
 
       const result = service.delete('non-existent');
 

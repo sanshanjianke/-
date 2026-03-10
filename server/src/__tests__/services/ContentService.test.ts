@@ -2,41 +2,42 @@
 // ContentService 单元测试
 // ============================================
 
-import { ContentService } from '../../services/ContentService';
-
-// Mock database module
-jest.mock('../../database', () => ({
-  getDatabase: jest.fn(),
-  dbRun: jest.fn(),
-  dbGet: jest.fn(),
-  dbAll: jest.fn(),
-  saveDatabase: jest.fn()
-}));
+// Mock 模块 - 必须在导入之前
+jest.mock('../../database', () => {
+  const mockDb = {
+    run: jest.fn()
+  };
+  return {
+    getDatabase: () => mockDb,
+    dbRun: jest.fn(),
+    dbGet: jest.fn(),
+    dbAll: jest.fn(),
+    saveDatabase: jest.fn(),
+    __mockDb: mockDb
+  };
+});
 
 // Mock id generator
 jest.mock('../../utils/id', () => ({
   generateId: () => 'content-id-12345'
 }));
 
+import { ContentService } from '../../services/ContentService';
+import * as database from '../../database';
+
 describe('ContentService', () => {
   let service: ContentService;
-  let mockDbGet: jest.Mock;
-  let mockDbAll: jest.Mock;
-  let mockDbRun: jest.Mock;
+  let mockDb: { run: jest.Mock };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     service = new ContentService();
-
-    const db = require('../../database');
-    mockDbGet = db.dbGet;
-    mockDbAll = db.dbAll;
-    mockDbRun = db.dbRun;
+    mockDb = (database as any).__mockDb;
   });
 
   describe('create', () => {
     it('should create a new monitored content', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -59,13 +60,15 @@ describe('ContentService', () => {
         title: 'Bug Report'
       });
 
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(database.saveDatabase).toHaveBeenCalled();
       expect(result.platform).toBe('github');
       expect(result.type).toBe('issue');
       expect(result.url).toBe('https://github.com/user/repo/issues/1');
     });
 
     it('should create content with externalId', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'discord',
@@ -95,7 +98,7 @@ describe('ContentService', () => {
 
   describe('getById', () => {
     it('should return content when found', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -118,7 +121,7 @@ describe('ContentService', () => {
     });
 
     it('should return null when not found', () => {
-      mockDbGet.mockReturnValueOnce(null);
+      (database.dbGet as jest.Mock).mockReturnValueOnce(null);
 
       const result = service.getById('non-existent');
 
@@ -128,8 +131,8 @@ describe('ContentService', () => {
 
   describe('getAll', () => {
     it('should return paginated contents', () => {
-      mockDbGet.mockReturnValueOnce({ count: 5 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 5 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'content-1',
           account_id: 'account-123',
@@ -167,8 +170,8 @@ describe('ContentService', () => {
     });
 
     it('should filter by platform', () => {
-      mockDbGet.mockReturnValueOnce({ count: 1 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 1 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'content-1',
           account_id: 'account-123',
@@ -192,8 +195,8 @@ describe('ContentService', () => {
     });
 
     it('should filter by accountId', () => {
-      mockDbGet.mockReturnValueOnce({ count: 2 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 2 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'content-1',
           account_id: 'account-456',
@@ -216,8 +219,8 @@ describe('ContentService', () => {
     });
 
     it('should filter by status', () => {
-      mockDbGet.mockReturnValueOnce({ count: 3 });
-      mockDbAll.mockReturnValueOnce([
+      (database.dbGet as jest.Mock).mockReturnValueOnce({ count: 3 });
+      (database.dbAll as jest.Mock).mockReturnValueOnce([
         {
           id: 'content-1',
           account_id: 'account-123',
@@ -242,7 +245,7 @@ describe('ContentService', () => {
 
   describe('update', () => {
     it('should update content title', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -257,7 +260,7 @@ describe('ContentService', () => {
         updated_at: '2026-03-10T00:00:00.000Z'
       });
 
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -274,11 +277,13 @@ describe('ContentService', () => {
 
       const result = service.update('content-id-12345', { title: 'New Title' });
 
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(database.saveDatabase).toHaveBeenCalled();
       expect(result?.title).toBe('New Title');
     });
 
     it('should update status', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -293,7 +298,7 @@ describe('ContentService', () => {
         updated_at: '2026-03-10T00:00:00.000Z'
       });
 
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -314,7 +319,7 @@ describe('ContentService', () => {
     });
 
     it('should return null when content not found', () => {
-      mockDbGet.mockReturnValueOnce(null);
+      (database.dbGet as jest.Mock).mockReturnValueOnce(null);
 
       const result = service.update('non-existent', { title: 'New Title' });
 
@@ -324,7 +329,7 @@ describe('ContentService', () => {
 
   describe('delete', () => {
     it('should delete existing content', () => {
-      mockDbGet.mockReturnValueOnce({
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
         id: 'content-id-12345',
         account_id: 'account-123',
         platform: 'github',
@@ -339,11 +344,12 @@ describe('ContentService', () => {
       const result = service.delete('content-id-12345');
 
       expect(result).toBe(true);
-      expect(mockDbRun).toHaveBeenCalled();
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(database.saveDatabase).toHaveBeenCalled();
     });
 
     it('should return false when content not found', () => {
-      mockDbGet.mockReturnValueOnce(null);
+      (database.dbGet as jest.Mock).mockReturnValueOnce(null);
 
       const result = service.delete('non-existent');
 
