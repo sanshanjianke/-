@@ -34,15 +34,23 @@ export interface BaseAdapter {
 // 评论结构
 export interface Comment {
   id: string;
-  platform: string;
+  platform?: string;
   contentId: string;
-  userId: string;
+  platformCommentId?: string;
+  userId?: string;
   userName: string;
   content: string;
-  createdAt: Date;
+  publishTime?: Date;
+  status?: string;
+  sentiment?: 'positive' | 'neutral' | 'negative';
+  riskLevel?: 'low' | 'medium' | 'high';
+  categories?: string[];
   parentId?: string;
   replyTo?: string;
+  likeCount?: number;
+  replyCount?: number;
   extra?: Record<string, any>;
+  createdAt: Date;
 }
 
 // 获取选项
@@ -112,73 +120,67 @@ export interface Task {
   status: 'pending' | 'running' | 'completed' | 'failed';
 }
 
-// 数据传输对象
-export interface CreateAccountDTO {
-  platform: string;
-  accountName: string;
-  accountType: 'main' | 'sub';
-  credentials: string;
-}
-
-export interface UpdateAccountDTO {
-  accountName?: string;
-  credentials?: string;
-  status?: 'active' | 'inactive';
-}
-
 // 数据库模型
 export interface User {
   id: string;
   name: string;
   email?: string;
   createdAt: Date;
-  updatedAt: Date;
+  updatedAt?: Date;
 }
 
 export interface Account {
   id: string;
-  userId: string;
+  userId?: string;
   platform: string;
-  accountName: string;
-  accountType: 'main' | 'sub';
-  credentials: string;
-  status: 'active' | 'inactive';
+  name: string;
+  type?: 'main' | 'sub';
+  status: string;
   createdAt: Date;
+  updatedAt?: Date;
 }
 
-export interface PlatformConfig {
+export interface Content {
   id: string;
-  userId: string;
+  accountId: string;
   platform: string;
-  configJson: string;
+  type: string;
+  url: string;
+  title?: string;
+  externalId?: string;
+  strategyId?: string;
+  status: string;
+  lastSyncAt?: Date;
   createdAt: Date;
-  updatedAt: Date;
+  updatedAt?: Date;
 }
 
+// 监控内容（用于适配器）
 export interface MonitoredContent {
   id: string;
   accountId: string;
   platform: string;
-  contentId: string;
-  contentUrl?: string;
-  contentTitle?: string;
-  pollInterval: number;
-  lastCheckAt?: Date;
-  status: 'active' | 'inactive';
-  createdAt: Date;
+  type: string;
+  url: string;
+  title?: string;
+  externalId?: string;
+  status: string;
+  lastSyncAt?: Date;
 }
 
 export interface CommentRecord {
   id: string;
-  platform: string;
   contentId: string;
-  commentId: string;
-  userName?: string;
+  platform: string;
+  externalId: string;
+  authorName?: string;
+  authorId?: string;
   content: string;
-  sentiment?: 'positive' | 'neutral' | 'negative';
-  riskLevel?: 'low' | 'medium' | 'high';
-  categories?: string;
-  status: 'pending' | 'processed' | 'ignored';
+  parentId?: string;
+  sentiment?: string;
+  riskLevel?: string;
+  analysisResult?: any;
+  status: string;
   createdAt: Date;
   fetchedAt: Date;
 }
@@ -193,48 +195,53 @@ export interface Reply {
   status: 'draft' | 'pending' | 'published' | 'failed';
   publishedAt?: Date;
   createdAt: Date;
+  updatedAt?: Date;
 }
 
-export interface ActionLog {
+export interface Log {
   id: string;
-  commentId?: string;
+  type: string;
+  level: string;
+  message: string;
+  data?: any;
   accountId?: string;
-  actionType: string;
-  actionDetail?: string;
-  aiGenerated: boolean;
-  userConfirmed?: boolean;
+  contentId?: string;
   createdAt: Date;
 }
 
 export interface AIConfig {
   id: string;
-  userId: string;
+  userId?: string;
+  name: string;
   provider: string;
-  apiKey?: string;
   baseUrl?: string;
   model: string;
-  params?: string;
+  config?: any;
   isActive: boolean;
   createdAt: Date;
-  updatedAt: Date;
+  updatedAt?: Date;
 }
 
 export interface Strategy {
   id: string;
-  userId: string;
+  userId?: string;
   name: string;
+  type: string;
+  description?: string;
+  rules: any;
   isDefault: boolean;
-  configJson: string;
   createdAt: Date;
-  updatedAt: Date;
+  updatedAt?: Date;
 }
 
-export interface WhitelistItem {
+export interface Whitelist {
   id: string;
-  userId: string;
+  userId?: string;
   platform: string;
-  userIdentifier: string;
-  note?: string;
+  type: string;
+  identifier: string;
+  name?: string;
+  reason?: string;
   createdAt: Date;
 }
 

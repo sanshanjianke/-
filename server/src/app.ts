@@ -8,6 +8,17 @@ import config from './config';
 import { initDatabase, closeDatabase } from './database';
 import { ensureDefaultUser } from './database/initUser';
 import logger from './utils/logger';
+import { errorHandler } from './middleware/errorHandler';
+
+// 导入路由
+import accountsRouter from './routes/accounts';
+import contentsRouter from './routes/contents';
+import commentsRouter from './routes/comments';
+import aiRouter from './routes/ai';
+import strategiesRouter from './routes/strategies';
+import whitelistRouter from './routes/whitelist';
+import logsRouter from './routes/logs';
+import analysisRouter from './routes/analysis';
 
 // 创建Express应用
 const app: Express = express();
@@ -22,14 +33,15 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// API路由（后续添加）
-// app.use('/api/accounts', accountsRouter);
-// app.use('/api/contents', contentsRouter);
-// app.use('/api/comments', commentsRouter);
-// app.use('/api/ai', aiRouter);
-// app.use('/api/strategies', strategiesRouter);
-// app.use('/api/whitelist', whitelistRouter);
-// app.use('/api/logs', logsRouter);
+// API路由
+app.use('/api/accounts', accountsRouter);
+app.use('/api/contents', contentsRouter);
+app.use('/api/comments', commentsRouter);
+app.use('/api/ai', aiRouter);
+app.use('/api/strategies', strategiesRouter);
+app.use('/api/whitelist', whitelistRouter);
+app.use('/api/logs', logsRouter);
+app.use('/api/analysis', analysisRouter);
 
 // 健康检查
 app.get('/api/health', (req: Request, res: Response) => {
@@ -58,24 +70,19 @@ app.get('/api/status', (req: Request, res: Response) => {
 const clientDistPath = path.join(__dirname, '../../client/dist');
 app.use(express.static(clientDistPath));
 
-// SPA回退路由
-app.get('*', (req: Request, res: Response) => {
+// SPA回退路由（非API请求）
+app.get('*', (req: Request, res: Response, next: NextFunction) => {
+  // 如果是API请求但没匹配到路由，交给下一个中间件处理
+  if (req.path.startsWith('/api/')) {
+    return next();
+  }
   res.sendFile(path.join(clientDistPath, 'index.html'));
 });
 
-// 错误处理
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-  logger.error(`Error: ${err.message}`, { stack: err.stack });
-  res.status(500).json({
-    success: false,
-    error: {
-      code: 'INTERNAL_ERROR',
-      message: err.message
-    }
-  });
-});
+// 错误处理中间件
+app.use(errorHandler);
 
-// 404处理
+// 404处理（API请求）
 app.use((req: Request, res: Response) => {
   res.status(404).json({
     success: false,
@@ -87,18 +94,23 @@ app.use((req: Request, res: Response) => {
 });
 
 // 启动服务器
-function start() {
-  // 初始化数据库
-  initDatabase();
+async function start() {
+  try {
+    // 初始化数据库
+    await initDatabase();
 
-  // 确保默认用户存在
-  ensureDefaultUser();
+    // 确保默认用户存在
+    ensureDefaultUser();
 
-  // 启动HTTP服务
-  app.listen(config.port, () => {
-    logger.info(`Server started on http://localhost:${config.port}`);
-    logger.info(`Environment: ${config.nodeEnv}`);
-  });
+    // 启动HTTP服务
+    app.listen(config.port, () => {
+      logger.info(`Server started on http://localhost:${config.port}`);
+      logger.info(`Environment: ${config.nodeEnv}`);
+    });
+  } catch (error) {
+    logger.error('Failed to start server:', error);
+    process.exit(1);
+  }
 }
 
 // 优雅关闭

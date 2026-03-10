@@ -77,7 +77,7 @@ function getOrCreateEncryptionKey(): string {
   return newKey;
 }
 
-// 数据目录
+// 数据目录 - DATABASE_PATH 应该是数据库目录，不是文件路径
 const dataDir = path.resolve(process.env.DATABASE_PATH || './data');
 
 // 确保数据目录存在
