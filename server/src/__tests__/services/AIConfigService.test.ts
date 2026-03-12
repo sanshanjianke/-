@@ -477,5 +477,113 @@ describe('AIConfigService', () => {
       expect(result?.name).toBe('Test Config');
       expect(mockDb.run).not.toHaveBeenCalled();
     });
+
+    it('should update apiKey', () => {
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
+        id: 'test-id-12345',
+        user_id: 'default',
+        name: 'Test Config',
+        provider: 'openai',
+        api_key: 'encrypted:old-key',
+        base_url: null,
+        model: 'gpt-4',
+        config: null,
+        is_active: 1,
+        created_at: '2026-03-10T00:00:00.000Z',
+        updated_at: '2026-03-10T00:00:00.000Z'
+      });
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
+        id: 'test-id-12345',
+        user_id: 'default',
+        name: 'Test Config',
+        provider: 'openai',
+        api_key: 'encrypted:new-key',
+        base_url: null,
+        model: 'gpt-4',
+        config: null,
+        is_active: 1,
+        created_at: '2026-03-10T00:00:00.000Z',
+        updated_at: '2026-03-10T00:00:00.000Z'
+      });
+
+      const result = service.update('test-id-12345', { apiKey: 'new-key' });
+
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(result?.provider).toBe('openai');
+    });
+
+    it('should update config object', () => {
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
+        id: 'test-id-12345',
+        user_id: 'default',
+        name: 'Test Config',
+        provider: 'openai',
+        api_key: 'encrypted:key',
+        base_url: null,
+        model: 'gpt-4',
+        config: null,
+        is_active: 1,
+        created_at: '2026-03-10T00:00:00.000Z',
+        updated_at: '2026-03-10T00:00:00.000Z'
+      });
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
+        id: 'test-id-12345',
+        user_id: 'default',
+        name: 'Test Config',
+        provider: 'openai',
+        api_key: 'encrypted:key',
+        base_url: null,
+        model: 'gpt-4',
+        config: '{"temperature":0.7}',
+        is_active: 1,
+        created_at: '2026-03-10T00:00:00.000Z',
+        updated_at: '2026-03-10T00:00:00.000Z'
+      });
+
+      const result = service.update('test-id-12345', { config: { temperature: 0.7 } });
+
+      expect(mockDb.run).toHaveBeenCalled();
+    });
+  });
+
+  describe('getActive', () => {
+    it('should return null when no active config', () => {
+      (database.dbGet as jest.Mock).mockReturnValueOnce(null);
+
+      const result = service.getActive();
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe('create with config', () => {
+    it('should create config with config object', () => {
+      const dto: CreateAIConfigDTO = {
+        name: 'Test Config',
+        provider: 'openai',
+        apiKey: 'sk-test-key',
+        model: 'gpt-4',
+        config: { temperature: 0.7, maxTokens: 2000 }
+      };
+
+      (database.dbGet as jest.Mock).mockReturnValueOnce({
+        id: 'test-id-12345',
+        user_id: 'default',
+        name: 'Test Config',
+        provider: 'openai',
+        api_key: 'encrypted:sk-test-key',
+        base_url: null,
+        model: 'gpt-4',
+        config: '{"temperature":0.7,"maxTokens":2000}',
+        is_active: 1,
+        created_at: '2026-03-10T00:00:00.000Z',
+        updated_at: '2026-03-10T00:00:00.000Z'
+      });
+
+      const result = service.create(dto);
+
+      expect(mockDb.run).toHaveBeenCalled();
+      expect(result.name).toBe('Test Config');
+    });
   });
 });
