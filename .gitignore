@@ -18,6 +18,9 @@ data/*.db-shm
 logs/
 *.log
 
+# Test coverage
+coverage/
+
 # IDE
 .idea/
 .vscode/
